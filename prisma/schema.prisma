@@ -1,0 +1,20 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model RequestLog {
+  id            Int      @id @default(autoincrement())
+  url           String
+  method        String
+  requestBody   Json?
+  responseBody  Json?
+  status        Int
+  durationMs    Int
+  createdAt     DateTime @default(now())
+  hash          String?  @unique
+}
