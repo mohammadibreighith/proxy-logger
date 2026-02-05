@@ -17,6 +17,7 @@ const PORT = Number(process.env.PORT || 3000);
 const TARGET_BASE = process.env.TARGET_BASE!;
 const LOG_SUCCESS_ONLY = process.env.LOG_SUCCESS_ONLY || false;
 const BODY_LIMIT_MB = Number(process.env.BODY_LIMIT_MB || 5);
+const REWRITE_EXISTING = (process.env.REWRITE_EXISTING || "true") === "true";
 
 app.use(express.json({ limit: `${BODY_LIMIT_MB}mb` }));
 app.use(express.urlencoded({ extended: true, limit: `${BODY_LIMIT_MB}mb` }));
@@ -64,23 +65,31 @@ app.use(async (req, res) => {
 
     if (!LOG_SUCCESS_ONLY || isSuccess) {
       const hash = signatureHash(req.originalUrl, method, null);
-      await prisma.requestLog.upsert({
+
+      const data = {
+        url: req.originalUrl,
+        method,
+        requestBody,
+        responseBody: response.data,
+        status: response.status,
+        durationMs,
+        hash,
+      } as const;
+
+      const existing = await prisma.requestLog.findUnique({
         where: { hash },
-        update: {
-          responseBody: response.data,
-          status: response.status,
-          durationMs,
-        },
-        create: {
-          url: req.originalUrl,
-          method,
-          requestBody,
-          responseBody: response.data,
-          status: response.status,
-          durationMs,
-          hash,
-        },
       });
+
+      if (existing) {
+        if (REWRITE_EXISTING) {
+          await prisma.requestLog.update({
+            where: { hash },
+            data,
+          });
+        }
+      } else {
+        await prisma.requestLog.create({ data });
+      }
     }
 
     res.status(response.status);
