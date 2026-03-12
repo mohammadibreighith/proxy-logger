@@ -103,7 +103,7 @@ app.use(async (req, res) => {
     const durationMs = Date.now() - start;
     log.error(
       { err: err?.message, url: req.originalUrl, durationMs },
-      "Proxy error"
+      "Proxy error",
     );
 
     return res.status(502).json({
