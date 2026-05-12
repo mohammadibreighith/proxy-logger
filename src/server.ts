@@ -12,6 +12,9 @@ axios.defaults.httpsAgent = new https.Agent({ rejectUnauthorized: false });
 const MOCK_MODE = (process.env.MOCK_MODE || "false") === "true";
 
 const app = express();
+const removeContext = (path: string): string => {
+  return path.replace(/^\/[a-zA-Z]+-\d+/, "");
+};
 
 const PORT = Number(process.env.PORT || 3000);
 const TARGET_BASE = process.env.TARGET_BASE!;
@@ -26,14 +29,14 @@ app.use(cors({ origin: true }));
 
 app.use(async (req, res) => {
   const start = Date.now();
-
+  const urlWithoutContext = removeContext(req.originalUrl);
   const targetUrl = `${TARGET_BASE}${req.originalUrl}`;
   const method = req.method.toUpperCase();
   const requestBody = req.body ?? undefined;
   const headers = safeHeadersForForward(req.headers as any);
 
   if (MOCK_MODE) {
-    const hash = signatureHash(req.originalUrl, method, null);
+    const hash = signatureHash(urlWithoutContext, method, null);
     console.log(hash);
     const existing = await prisma.requestLog.findFirst({
       where: { hash },
@@ -64,10 +67,10 @@ app.use(async (req, res) => {
       response.status !== 202;
 
     if (!LOG_SUCCESS_ONLY || isSuccess) {
-      const hash = signatureHash(req.originalUrl, method, null);
+      const hash = signatureHash(urlWithoutContext, method, null);
 
       const data = {
-        url: req.originalUrl,
+        url: urlWithoutContext,
         method,
         requestBody,
         responseBody: response.data,
